@@ -1,0 +1,50 @@
+context:
+  version: "0.2.0"
+
+package:
+  name: fnsga-selector
+  version: ${{ version }}
+
+source:
+  path: ..
+
+build:
+  number: 0
+  noarch: python
+  script:
+    - python -m pip wheel . --no-deps --no-build-isolation --wheel-dir wheels
+    - python -m pip install --no-deps --no-index --find-links wheels fnsga-selector==${{ version }}
+
+requirements:
+  host:
+    - python 3.11.*
+    - pip
+    - setuptools >=77
+  run:
+    - python >=3.11
+    - numpy >=1.24
+    - pandas >=2.0
+    - scikit-learn >=1.6
+    - matplotlib-base >=3.7
+
+tests:
+  - python:
+      imports:
+        - FNSGA
+        - fnsga_selector
+      pip_check: true
+  - script:
+      - python -m pytest -q tests
+    requirements:
+      run:
+        - pytest >=8
+    files:
+      source:
+        - tests/
+
+about:
+  homepage: https://github.com/Kit-Searle/fnsga-selector
+  repository: https://github.com/Kit-Searle/fnsga-selector
+  summary: Pareto feature selection with improved FNSGA for custom and scikit-learn models
+  license: MIT
+  license_file: LICENSE

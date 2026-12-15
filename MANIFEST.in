@@ -1,0 +1,3 @@
+include LICENSE README.md RELEASING.md
+include recipe/recipe.yaml
+recursive-include tests *.py

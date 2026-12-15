@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fnsga-selector"
+version = "0.2.0"
+description = "Pareto feature selection with improved FNSGA for custom and scikit-learn models"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Erin Fortin and contributors"}]
+keywords = ["feature selection", "multiobjective optimization", "FNSGA", "scikit-learn"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["numpy>=1.24", "scikit-learn>=1.6", "matplotlib>=3.7", "pandas>=2.0"]
+
+[project.urls]
+Repository = "https://github.com/Kit-Searle/fnsga-selector"
+Issues = "https://github.com/Kit-Searle/fnsga-selector/issues"
+"Research source" = "https://github.com/ekfortin9059/feature-selection"
+
+[project.optional-dependencies]
+examples = ["scipy>=1.10", "statsmodels>=0.14"]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+py-modules = ["FNSGA"]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+fnsga_selector = ["presets/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+line-length = 100

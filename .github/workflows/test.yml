@@ -1,0 +1,46 @@
+name: Test distribution
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+            sklearn: "scikit-learn~=1.6.0"
+          - os: windows-latest
+            python: "3.12"
+            sklearn: "scikit-learn>=1.6"
+          - os: macos-latest
+            python: "3.13"
+            sklearn: "scikit-learn>=1.6"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict "dist/*"
+      - name: Install the built wheel and run tests
+        shell: bash
+        run: |
+          wheel=(dist/*.whl)
+          python -m pip install "${wheel[0]}[test]" "${{ matrix.sklearn }}"
+          python -m pytest -q
+
+  conda:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: conda-incubator/setup-miniconda@v3
+      - run: conda install --yes --override-channels -c conda-forge rattler-build
+        shell: bash -el {0}
+      - run: rattler-build build --recipe recipe/recipe.yaml -c conda-forge --no-include-recipe --output-dir ../conda-output
+        shell: bash -el {0}
