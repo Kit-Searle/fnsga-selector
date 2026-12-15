@@ -20,7 +20,7 @@ conda install --override-channels -c kitsearle -c conda-forge fnsga-selector
 
 ## Find the Pareto front
 
-Pass a dense numeric feature table and a single target to `solve(X, y)`. This example uses the diabetes regression dataset included with scikit-learn.
+Pass a dense numeric feature table and a single target to `solve(X, y)`. In scikit-learn’s diabetes dataset, each row of `X` holds ten baseline measurements for one patient. The corresponding value in `y` measures disease progression one year later.
 
 ```python
 from sklearn.datasets import load_diabetes
@@ -46,19 +46,44 @@ print(results[["n_features", "feature_names", "validation_score"]].to_string(ind
 
 The solver makes one split internally. For each new subset it fits a fresh copy of the estimator on the training rows and scores it on the same held-out 25%, using only the columns in that subset. For classification it stratifies the split by class. Keep a separate test set if you also need a final estimate of predictive performance.
 
-In this run, `bmi` alone gives a validation R² of about 0.370. Adding `s3` and `s5` gives about 0.488. Both appear on the front because no evaluated subset achieves an equal or better score with fewer features, or a better score with the same number. Each entry in `front` has zero-based column `indices` and the original validation `score`.
+Two rows of the printed table illustrate the choice. The feature names are column labels from the diabetes dataset. Here `bmi` means body mass index, `s3` is the HDL (high-density lipoprotein) measurement, and `s5` is a blood-serum measurement labelled `ltg`, described by scikit-learn as possibly the log of serum triglycerides. [Dataset description](https://scikit-learn.org/stable/datasets/toy_dataset.html#diabetes-dataset)
 
-## Choose a subset, export or plot
+| Number of features | Columns used to fit the model | Validation R² (higher is better) |
+| --- | --- | --- |
+| 1 | `bmi` | 0.370 |
+| 3 | `bmi`, `s3`, `s5` | 0.488 |
 
-Suppose you can measure at most three features. Continuing the example, choose the highest-R² solution within that budget and use its columns.
+The three-feature model scored about 0.118 higher on the same patients, at the cost of two extra measurements. Each row on the **Pareto front** represents a subset for which improving the score would require more features, or using fewer features would cost score, among the subsets evaluated. Each entry in `front` contains the zero-based column positions (`indices`) and the validation metric (`score`).
+
+## Choose which columns to use
+
+**With a feature budget.** Suppose you can collect at most three measurements per patient. Filter the results table to the affordable subsets, find the row with the highest validation R², then use its feature names to select columns from the original DataFrame.
 
 ```python
-choice = max((s for s in front if len(s.indices) <= 3), key=lambda s: s.score)
-X_small = X.iloc[:, list(choice.indices)]
-print(X_small.columns.tolist())
+within_budget = results[results["n_features"] <= 3]
+best_row = within_budget["validation_score"].idxmax()
+feature_names = within_budget.loc[best_row, "feature_names"]
+X_budget = X[feature_names]
+print(X_budget.columns.tolist())  # ['bmi', 's3', 's5']
 ```
 
-Without a feature budget, `solver.transform(X)` uses the best validation score on the front, breaking ties by smaller size and then column indices. `solver.get_support(indices=True)` gives those columns. Use the selector as a transformer in a scikit-learn pipeline when you want this default choice.
+For a loss you minimize, use `idxmin()` to choose the lowest-scoring eligible row.
+
+**With the solver’s default choice.** After `solve`, the solver remembers the subset with the best validation score across the entire front. It prefers fewer features when scores tie, then uses column order to break any remaining tie. The `selected` column in `results` marks this subset.
+
+```python
+mask = solver.get_support()                   # One True/False per original column
+positions = solver.get_support(indices=True)  # Zero-based positions of the True entries
+print(X.columns[mask].tolist())               # Names of the default subset’s columns
+X_selected = solver.transform(X)              # All patients, only the selected columns
+print(X.shape, X_selected.shape)              # (442, 10) (442, 8) in this run
+```
+
+`get_support` identifies columns. `transform` returns their **data values** in their original order, as a NumPy array by default. You can call `transform` on new rows with the same input columns and order to apply that same selection. To apply your three-feature budget to new rows, use `X_new[feature_names]`.
+
+## Export and plot the front
+
+`solver.to_dataframe()` returns one row per nondominated subset. Pass a filename to save the same results as a CSV. Both plots use the stored results from `solve`.
 
 ```python
 import matplotlib.pyplot as plt
@@ -70,7 +95,7 @@ solver.plot_pareto_set(ax=features)
 fig.savefig("pareto.png", dpi=180)
 ```
 
-The first plot shows score against feature count. The second shows which features occur in each solution. Its row numbers match `subset_id` in the CSV.
+In the first plot, each point shows how many features a subset uses and the validation score it achieved. The ring marks the solver’s default choice. In the second plot, each row is a subset and each coloured cell marks an included feature. The row numbers match `subset_id` in the CSV.
 
 ## Choose a metric or bring your own model
 
@@ -102,9 +127,36 @@ loss_front = custom.solve(X, y)
 
 ## Search settings
 
-- `validation_size` defaults to 0.2. A fixed integer `random_state` reproduces the split and the search. Set the model's seed too if training is stochastic.
-- `population_size` (default 100) and `generations` (default 20) control the search effort. The front covers all subsets scored during the run. If all nonempty subsets fit in the initial population, FNSGA evaluates them all. For the ten diabetes features, `population_size=1023` gives the exact front for that split.
-- `preset` selects tuned search parameters from `LinReg`, `LogReg`, `SVC` or `DT`. The defaults are `LinReg` for regression and `LogReg` for classification. Override individual settings with `search_options`, for example `{"mutation_prob": 0.08}`.
+**`random_state` seeds both the train/validation split and the evolutionary search.** With the same data in the same order, a fixed integer repeats the split and the solver’s random choices, including initial subsets, parent selection, crossover and mutation. If your estimator or custom training function uses randomness, set its seed separately to reproduce its scores.
+
+Set `validation_size` (default 0.2), `population_size` (default 100) and `generations` (default 20) directly on `FNSGA`. If the population can hold all nonempty subsets, the solver scores every subset once. For the ten diabetes features, `population_size=1023` gives the exact front for that split.
+
+Use `preset` to select a set of operator settings. The default is `LinReg` for regression and `LogReg` for classification. You can also select `SVC` or `DT`. The table lists every key accepted by the `search_options` dictionary, with its value under the regression default.
+
+| Key | `LinReg` value | What it controls |
+| --- | ---: | --- |
+| `seeding_prop` | 0.30 | Fraction of the initial population reserved for single-feature subsets, starting with the highest-ranked features. The count is rounded and capped at the number of features. |
+| `ones_prop` | 0.01 | Adds one subset containing every feature if `round(population_size * ones_prop)` is positive and a slot is available. Use 0 to skip this seed. |
+| `crossover_prob` | 0.90 | Probability of crossing two parents at a single cut point. Otherwise the solver flips every inclusion bit in each parent. |
+| `mutation_prob` | 0.05 | Probability of flipping one randomly chosen feature in each child produced by crossover. |
+| `ls_start` | 0.25 | Fraction of the offspring budget assigned to local search in the first generation. |
+| `ls_end` | 0.30 | Final local-search fraction when there are at least two generations. The fraction progresses geometrically from `ls_start` to `ls_end`. |
+
+The first four settings accept values from 0 to 1, inclusive. The local-search fractions must satisfy `0 < ls_start <= ls_end <= 1`. Supply just the settings you want to override. For example, this run raises the mutation probability to 0.10 and increases the local-search share from 20% to 50% over five generations.
+
+```python
+tuned_solver = FNSGA(
+    LinearRegression(),
+    scoring="r2",
+    validation_size=0.25,
+    random_state=7,
+    population_size=24,
+    generations=5,
+    preset="LinReg",
+    search_options={"mutation_prob": 0.10, "ls_start": 0.20, "ls_end": 0.50},
+)
+tuned_front = tuned_solver.solve(X, y)
+```
 
 ## More examples
 
@@ -117,5 +169,3 @@ Install the example dependencies with `python -m pip install "fnsga-selector[exa
 | NumPy ridge regression · RMSE | `python -m fnsga_selector.examples.numpy_ridge_rmse` |
 | SciPy nearest neighbor · balanced accuracy | `python -m fnsga_selector.examples.scipy_balanced_accuracy` |
 | statsmodels Poisson regression · mean Poisson deviance | `python -m fnsga_selector.examples.statsmodels_poisson_deviance` |
-
-FNSGA Selector packages the improved FNSGA from Erin Fortin's feature-selection research, including its tuned parameter tables. [Research source](https://github.com/ekfortin9059/feature-selection/tree/96b79688d3f4084adc94687f78a12a96d8ce92fb) · [MIT license](LICENSE)
