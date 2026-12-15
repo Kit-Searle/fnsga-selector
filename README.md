@@ -4,11 +4,19 @@ Which features can you leave out without giving up much predictive accuracy? FNS
 
 ## Install
 
-With Python 3.11 or later, install the package from PyPI.
+FNSGA Selector requires Python 3.11 or later. To install from PyPI, run
 
 ```shell
 python -m pip install "fnsga-selector>=0.2.0"
 ```
+
+To install with conda, use the publisher's `kitsearle` channel and get the dependencies from conda-forge.
+
+```shell
+conda install --override-channels -c kitsearle -c conda-forge fnsga-selector
+```
+
+[PyPI releases](https://pypi.org/project/fnsga-selector/) · [Anaconda.org packages](https://anaconda.org/kitsearle/fnsga-selector)
 
 ## Find the Pareto front
 
