@@ -29,14 +29,22 @@ rattler-build build --recipe recipe/recipe.yaml -c conda-forge --no-include-reci
 
 ## Upload the reviewed files
 
-When ready, use a PyPI account authorized for the project and an Anaconda.org account authorized for the target channel. Twine accepts a PyPI API token as its password with username `__token__`. The Anaconda CLI prompts for credentials at login. Use a clean dist directory containing only the intended release.
+For PyPI, use a project-scoped API token as the Twine password with username `__token__`.
 
 ```text
 python -m twine upload dist/fnsga_selector-0.2.0-py3-none-any.whl dist/fnsga_selector-0.2.0.tar.gz
-anaconda login
-anaconda upload --user YOUR_CHANNEL ../conda-output/noarch/fnsga-selector-0.2.0-pyh4616a5c_0.conda
 ```
 
-Use the exact filename printed by rattler-build for the upload. Install the released package using `python -m pip install fnsga-selector==0.2.0` or `conda install --override-channels -c YOUR_CHANNEL -c conda-forge fnsga-selector=0.2.0`.
+For Anaconda.org, install the current client in a publishing environment and run the following commands one at a time. The browser login supports **Continue with Google**. The second login authorizes package uploads. Check the account shown by `whoami` before uploading to its public channel.
 
-[PyPI publishing guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/) · [Anaconda.org package uploads](https://www.anaconda.com/docs/tools/anaconda-org/user-guide/packages/uploading-packages)
+```text
+python -m pip install --upgrade anaconda-client
+anaconda login
+anaconda org login
+anaconda org whoami
+anaconda org upload --label main ../conda-output/noarch/fnsga-selector-0.2.0-pyh4616a5c_0.conda
+```
+
+Use the exact filename printed by rattler-build. Check that the file appears under the package's **Files** tab on Anaconda.org. To test the release, create a fresh environment with the publishing channel and conda-forge.
+
+[PyPI publishing guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/) · [Anaconda.org package uploads](https://anaconda.com/docs/anaconda-org/maintainer-guide/upload-packages)
